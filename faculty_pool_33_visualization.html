@@ -1,0 +1,1780 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>33 人总池 D-V 可视化</title>
+  <style>
+    :root {
+      --bg: #f4efe6;
+      --paper: rgba(255, 252, 245, 0.88);
+      --ink: #1f2421;
+      --muted: #5f675f;
+      --grid: rgba(31, 36, 33, 0.12);
+      --frontier: #c43c2f;
+      --group-a: #c76b31;
+      --group-b: #1d7a72;
+      --group-c: #375a9e;
+      --group-d: #7a7f86;
+      --main-pool: #f3d6b6;
+      --ext-a: #d8efe8;
+      --ext-b: #dfe7f8;
+      --ext-c: #ece8f2;
+      --shadow: 0 18px 40px rgba(31, 36, 33, 0.08);
+      --radius: 22px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(199, 107, 49, 0.16), transparent 32%),
+        radial-gradient(circle at top right, rgba(29, 122, 114, 0.18), transparent 28%),
+        linear-gradient(180deg, #f7f2e9 0%, #f1ece2 100%);
+      min-height: 100vh;
+    }
+
+    .wrap {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 32px 24px 48px;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    .panel {
+      background: var(--paper);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(31, 36, 33, 0.08);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .hero-card {
+      padding: 26px 28px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(31, 36, 33, 0.08);
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: clamp(30px, 3vw, 48px);
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.75;
+      max-width: 64ch;
+    }
+
+    .hero-side {
+      padding: 24px;
+      display: grid;
+      gap: 12px;
+      align-content: start;
+    }
+
+    .hero-side h2,
+    .detail-card h2,
+    .group-card h2,
+    .audit-card h2,
+    .ranking-card h2 {
+      margin: 0 0 10px;
+      font-size: 16px;
+      letter-spacing: 0.01em;
+    }
+
+    .frontier-list,
+    .mini-list,
+    .group-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      line-height: 1;
+      border: 1px solid rgba(31, 36, 33, 0.08);
+      background: rgba(255, 255, 255, 0.64);
+    }
+
+    .pill b {
+      font-weight: 700;
+    }
+
+    .pill.frontier {
+      background: rgba(196, 60, 47, 0.12);
+      border-color: rgba(196, 60, 47, 0.18);
+      color: #7d261d;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin: 18px 0;
+    }
+
+    .stat {
+      padding: 16px 18px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.62);
+      border: 1px solid rgba(31, 36, 33, 0.06);
+    }
+
+    .stat strong {
+      display: block;
+      font-size: 28px;
+      letter-spacing: -0.04em;
+      margin-bottom: 4px;
+    }
+
+    .stat span {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(320px, 0.92fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .chart-card {
+      padding: 18px 18px 20px;
+    }
+
+    .chart-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: start;
+      margin-bottom: 12px;
+    }
+
+    .chart-head p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.6;
+      max-width: 70ch;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .legend-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .chart-shell {
+      border-radius: 20px;
+      overflow: hidden;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,0.62) 0%, rgba(255,255,255,0.4) 100%);
+      border: 1px solid rgba(31, 36, 33, 0.08);
+      position: relative;
+    }
+
+    .chart-shell.is-dragging {
+      cursor: grabbing;
+    }
+
+    .chart-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 0 0 12px;
+    }
+
+    .toolbar-buttons {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar-btn {
+      appearance: none;
+      border: 1px solid rgba(31, 36, 33, 0.12);
+      background: rgba(255, 255, 255, 0.72);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 9px 14px;
+      font-size: 13px;
+      line-height: 1;
+      cursor: pointer;
+      transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+    }
+
+    .toolbar-btn:hover {
+      background: rgba(255, 255, 255, 0.92);
+      border-color: rgba(31, 36, 33, 0.22);
+    }
+
+    .toolbar-btn.is-active {
+      background: rgba(29, 122, 114, 0.12);
+      border-color: rgba(29, 122, 114, 0.28);
+      color: #155b54;
+    }
+
+    .range-chip {
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(31, 36, 33, 0.06);
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .side-grid {
+      display: grid;
+      gap: 18px;
+    }
+
+    .detail-card,
+    .group-card,
+    .audit-card,
+    .ranking-card {
+      padding: 20px;
+    }
+
+    .detail-name {
+      margin: 0 0 10px;
+      font-size: 28px;
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+    }
+
+    .detail-school {
+      margin: -2px 0 12px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .detail-school a,
+    .timeline-row a,
+    .detail-foot a {
+      color: #155b54;
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .detail-school a:hover,
+    .timeline-row a:hover,
+    .detail-foot a:hover {
+      text-decoration: underline;
+    }
+
+    .detail-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .tag {
+      padding: 7px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      border: 1px solid rgba(31, 36, 33, 0.08);
+      background: rgba(255, 255, 255, 0.7);
+    }
+
+    .detail-metrics {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .metric {
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: rgba(31, 36, 33, 0.04);
+    }
+
+    .metric span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 5px;
+    }
+
+    .metric strong {
+      font-size: 24px;
+      letter-spacing: -0.04em;
+    }
+
+    .detail-card p,
+    .group-card p,
+    .audit-card p,
+    .ranking-card p,
+    .ranking-card li {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    .detail-note {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(31, 36, 33, 0.04);
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .detail-section {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(31, 36, 33, 0.08);
+    }
+
+    .detail-section h4 {
+      margin: 0 0 10px;
+      font-size: 13px;
+      color: var(--ink);
+      letter-spacing: 0.01em;
+    }
+
+    .detail-list,
+    .timeline-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .detail-line,
+    .timeline-row {
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.62);
+      border: 1px solid rgba(31, 36, 33, 0.06);
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    .timeline-row strong,
+    .detail-foot strong {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .material-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .material-pill {
+      padding: 8px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      line-height: 1;
+      background: rgba(29, 122, 114, 0.10);
+      border: 1px solid rgba(29, 122, 114, 0.12);
+      color: #155b54;
+    }
+
+    .detail-foot {
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(31, 36, 33, 0.04);
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    .group-stack {
+      display: grid;
+      gap: 10px;
+    }
+
+    .group-row {
+      padding: 14px 16px;
+      border-radius: 18px;
+      border: 1px solid rgba(31, 36, 33, 0.08);
+      background: rgba(255, 255, 255, 0.62);
+    }
+
+    .group-row strong {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 15px;
+    }
+
+    .group-row span {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .ranking-card ol {
+      margin: 0;
+      padding-left: 18px;
+      display: grid;
+      gap: 8px;
+    }
+
+    .footer-note {
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.7;
+      text-align: center;
+    }
+
+    .interactive-note {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    @media (max-width: 1120px) {
+      .hero,
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .legend {
+        justify-content: flex-start;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .wrap {
+        padding: 20px 14px 32px;
+      }
+
+      .stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .chart-head {
+        flex-direction: column;
+      }
+
+      .chart-toolbar {
+        align-items: flex-start;
+      }
+
+      .range-chip {
+        white-space: normal;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <div class="panel hero-card">
+        <div class="eyebrow">33 人总池 / D-V 地图</div>
+        <h1>难度与价值，不再平均投入</h1>
+        <p class="subtitle">
+          这张图把你锁定的 33 人总池压成一张作战地图：横轴是现实难度 D，越往右越难；纵轴是综合价值 V，越往上越值得。颜色对应四层投入策略，红色描边点是你已经锁定的 Pareto 前沿。
+        </p>
+        <div class="stats">
+          <div class="stat">
+            <strong>33</strong>
+            <span>总池人数</span>
+          </div>
+          <div class="stat">
+            <strong>4</strong>
+            <span>锁定前沿点</span>
+          </div>
+          <div class="stat">
+            <strong>12</strong>
+            <span>真正值得重仓</span>
+          </div>
+          <div class="stat">
+            <strong>6+6</strong>
+            <span>核心位 + 挑战主表位</span>
+          </div>
+        </div>
+        <div class="mini-list">
+          <div class="pill frontier"><b>Pareto</b> Yizhen Xu</div>
+          <div class="pill frontier"><b>Pareto</b> Larry Han</div>
+          <div class="pill frontier"><b>Pareto</b> Hengrui Cai</div>
+          <div class="pill frontier"><b>Pareto</b> Linying Zhang</div>
+        </div>
+      </div>
+      <div class="panel hero-side">
+        <div>
+          <h2>读图方式</h2>
+          <p>左上区域最甜：难度没拉满，但价值已经很高。右上区域仍然值得冲，只是不能再当成“近道”。底部区域更多是保留和观察，不适合过度消耗时间。</p>
+        </div>
+        <div>
+          <h2>你这版最关键的结论</h2>
+          <div class="frontier-list">
+            <div class="pill"><b>低难高值</b> Yizhen Xu</div>
+            <div class="pill"><b>低难高值</b> Larry Han</div>
+            <div class="pill"><b>中低难高值</b> Hengrui Cai</div>
+            <div class="pill"><b>顶格高值</b> Linying Zhang</div>
+          </div>
+        </div>
+        <div>
+          <h2>策略含义</h2>
+          <p>真正影响打法的，不是 33 人平均铺开，而是 10 到 12 个关键点如何推进前沿。A 组是主引擎，B 组是最合理的上提/替补位，C 组按强位硬打，D 组只做边缘保留。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="main-grid">
+      <div class="panel chart-card">
+        <div class="chart-head">
+          <div>
+            <h2>33 人 D-V 散点图</h2>
+            <p>点击任意点，右侧会显示这位老师为什么还在池里、学校与院系、对应的官网入口类型，以及官网页当前能看到的日期、材料和推荐信要求。图内不再堆标签文字，只保留点位和战略区。</p>
+          </div>
+          <div class="legend">
+            <div class="legend-item"><span class="legend-dot" style="background: var(--group-a);"></span>A 核心作战位</div>
+            <div class="legend-item"><span class="legend-dot" style="background: var(--group-b);"></span>B 近道增强位</div>
+            <div class="legend-item"><span class="legend-dot" style="background: var(--group-c);"></span>C 高值强冲位</div>
+            <div class="legend-item"><span class="legend-dot" style="background: var(--group-d);"></span>D 观察/边缘保留</div>
+          </div>
+        </div>
+        <div class="chart-toolbar">
+          <div class="toolbar-buttons">
+            <button class="toolbar-btn is-active" type="button" data-chart-view="focus">聚焦视图</button>
+            <button class="toolbar-btn" type="button" data-chart-view="full">全局视图</button>
+            <button class="toolbar-btn" type="button" id="chart-reset">重置到聚焦</button>
+          </div>
+          <div class="range-chip" id="view-range">当前视窗</div>
+        </div>
+        <div class="chart-shell">
+          <svg id="scatter" viewBox="0 0 980 660" role="img" aria-label="33 人总池 D-V 可视化散点图"></svg>
+        </div>
+        <div class="interactive-note">提示：滚轮轻缩放，拖拽慢平移，双击回到聚焦视图；默认先看真正有决策密度的工作区。</div>
+      </div>
+
+      <div class="side-grid">
+        <div class="panel detail-card">
+          <h2>执行卡</h2>
+          <h3 class="detail-name" id="detail-name">Yizhen Xu</h3>
+          <p class="detail-school" id="detail-school">University of Utah · Population Health Sciences / Biostatistics</p>
+          <div class="detail-tags" id="detail-tags"></div>
+          <div class="detail-metrics">
+            <div class="metric">
+              <span>现实难度 D</span>
+              <strong id="detail-d">5.9</strong>
+            </div>
+            <div class="metric">
+              <span>综合价值 V</span>
+              <strong id="detail-v">9.0</strong>
+            </div>
+          </div>
+          <p id="detail-verdict"></p>
+          <div class="detail-note">这里优先显示老师当前所在学校、对应的正式官网入口，以及官网页当前公开写出的最近一轮日期、材料和推荐信要求。若该老师更像 vacancy / faculty-contact / studentship 路由，这里会直接写“无固定年度截止”或“按具体岗位页为准”。</div>
+          <div class="detail-section">
+            <h4>为什么在池里</h4>
+            <div class="detail-list" id="detail-why"></div>
+          </div>
+          <div class="detail-section">
+            <h4>官网入口与日期</h4>
+            <div class="timeline-list" id="detail-dates"></div>
+          </div>
+          <div class="detail-section">
+            <h4>官网材料</h4>
+            <div class="material-list" id="detail-materials"></div>
+          </div>
+          <div class="detail-section">
+            <h4>官方补充</h4>
+            <div class="detail-foot" id="detail-entry"></div>
+            <div class="detail-foot" id="detail-risk" style="margin-top:8px;"></div>
+          </div>
+        </div>
+
+        <div class="panel group-card">
+          <h2>四层投入结构</h2>
+          <div class="group-stack">
+            <div class="group-row">
+              <strong>A 组｜核心作战位（6 人）</strong>
+              <span>Yizhen Xu、Hengrui Cai、Larry Han、Ehsan Karim、Linying Zhang、Lan Wen</span>
+            </div>
+            <div class="group-row">
+              <strong>B 组｜近道增强位 / 主表挑战位（6 人）</strong>
+              <span>Tiansheng Wang、Erin Gabriel、Liangyuan Hu、Kevin Josey、Vinod Kumar Chauhan、Wouter van Amsterdam</span>
+            </div>
+            <div class="group-row">
+              <strong>C 组｜高值强冲位（9 人）</strong>
+              <span>Razieh Nabi、Mila Sun、Vanessa Didelez、Shaun Seaman、Shu Yang、David Vock、Siyu Heng、Jared Huling、Margarita Moreno-Betancur</span>
+            </div>
+            <div class="group-row">
+              <strong>D 组｜观察 / 边缘保留（12 人）</strong>
+              <span>Rob Trangucci、Jungwun Lee、Lu Tang、Alexander W. Levis、Linda Valeri、Daniel Malinsky、Nicholas Illenberger、Ivana Malenica、Yun Li、Joel Dubin、Polina Kukhareva、Hua He</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel ranking-card">
+          <h2>最该盯住的 10-12 人</h2>
+          <ol>
+            <li>前沿四点：Yizhen Xu、Larry Han、Hengrui Cai、Linying Zhang</li>
+            <li>主引擎补强：Ehsan Karim、Lan Wen</li>
+            <li>最像主表替补的扩展位：Tiansheng Wang、Erin Gabriel、Kevin Josey、Liangyuan Hu、Vinod Kumar Chauhan、Wouter van Amsterdam</li>
+          </ol>
+        </div>
+
+        <div class="panel audit-card">
+          <h2>风险审计</h2>
+          <div class="group-stack">
+            <div class="group-row">
+              <strong>高值不等于主攻</strong>
+              <span>Mila、Shaun、Razieh 很值，但打法上更像强冲位，不是“低摩擦近道”。</span>
+            </div>
+            <div class="group-row">
+              <strong>主表不等于坐标优势</strong>
+              <span>Hua He 仍在主表，是规则遗留，不代表她在当前 D-V 坐标上仍然强。</span>
+            </div>
+            <div class="group-row">
+              <strong>近道不等于最容易</strong>
+              <span>Vinod、Ehsan、Tiansheng 都有入口摩擦，只是这种摩擦更适合你，不代表没有难度。</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <p class="footer-note">
+      可视化依据完全来自你这版已锁定的 33 人池与对应 D/V 评分，没有扩池，也没有重写结论。
+    </p>
+  </div>
+
+  <script>
+    const people = [
+      { name: "Yizhen Xu", pool: "主表", d: 5.9, v: 9.0, verdict: "真上提位", group: "A", frontier: true },
+      { name: "Larry Han", pool: "主表", d: 6.0, v: 8.9, verdict: "真近道", group: "A", frontier: true },
+      { name: "Hengrui Cai", pool: "主表", d: 6.7, v: 9.2, verdict: "真上提位", group: "A", frontier: true },
+      { name: "Ehsan Karim", pool: "主表", d: 6.9, v: 9.0, verdict: "真近道 / 核心匹配", group: "A", frontier: false },
+      { name: "Lan Wen", pool: "主表", d: 6.4, v: 8.8, verdict: "半隐藏 / 核心匹配", group: "A", frontier: false },
+      { name: "Tiansheng Wang", pool: "扩展A", d: 6.7, v: 8.8, verdict: "准上提位", group: "B", frontier: false },
+      { name: "Erin Gabriel", pool: "扩展A", d: 6.4, v: 8.9, verdict: "近道增强位", group: "B", frontier: false },
+      { name: "Linying Zhang", pool: "主表", d: 7.6, v: 9.4, verdict: "真上提位，但更难", group: "A", frontier: true },
+      { name: "Razieh Nabi", pool: "主表", d: 8.0, v: 8.9, verdict: "高值强冲", group: "C", frontier: false },
+      { name: "Mila Sun", pool: "扩展A", d: 8.1, v: 9.0, verdict: "高值强冲", group: "C", frontier: false },
+      { name: "Vanessa Didelez", pool: "扩展A", d: 7.7, v: 8.9, verdict: "高值强冲", group: "C", frontier: false },
+      { name: "Shaun Seaman", pool: "扩展A", d: 8.2, v: 8.9, verdict: "高值强冲", group: "C", frontier: false },
+      { name: "Liangyuan Hu", pool: "主表", d: 6.6, v: 8.7, verdict: "半隐藏 / 准上提", group: "B", frontier: false },
+      { name: "Kevin Josey", pool: "扩展A", d: 6.8, v: 8.7, verdict: "准上提位", group: "B", frontier: false },
+      { name: "Vinod Kumar Chauhan", pool: "主表", d: 5.7, v: 8.6, verdict: "高风险真近道", group: "B", frontier: false },
+      { name: "Shu Yang", pool: "主表", d: 7.2, v: 8.7, verdict: "成熟强位", group: "C", frontier: false },
+      { name: "David Vock", pool: "主表", d: 8.1, v: 8.6, verdict: "成熟强位", group: "C", frontier: false },
+      { name: "Siyu Heng", pool: "主表", d: 8.0, v: 8.5, verdict: "高值强冲", group: "C", frontier: false },
+      { name: "Jared Huling", pool: "主表", d: 7.8, v: 8.5, verdict: "成熟强位", group: "C", frontier: false },
+      { name: "Wouter van Amsterdam", pool: "扩展B", d: 6.2, v: 8.5, verdict: "欧洲线强扩展", group: "B", frontier: false },
+      { name: "Rob Trangucci", pool: "扩展B", d: 6.3, v: 8.4, verdict: "强扩展位", group: "D", frontier: false },
+      { name: "Lu Tang", pool: "扩展B", d: 7.0, v: 8.4, verdict: "强扩展位", group: "D", frontier: false },
+      { name: "Jungwun Lee", pool: "扩展B", d: 6.8, v: 8.2, verdict: "强扩展位", group: "D", frontier: false },
+      { name: "Margarita Moreno-Betancur", pool: "扩展B", d: 7.3, v: 8.7, verdict: "高值扩展", group: "C", frontier: false },
+      { name: "Alexander W. Levis", pool: "扩展C", d: 7.8, v: 8.1, verdict: "观察位", group: "D", frontier: false },
+      { name: "Linda Valeri", pool: "扩展C", d: 8.1, v: 8.3, verdict: "高位观察", group: "D", frontier: false },
+      { name: "Daniel Malinsky", pool: "扩展C", d: 8.1, v: 8.1, verdict: "高位观察", group: "D", frontier: false },
+      { name: "Nicholas Illenberger", pool: "扩展C", d: 7.1, v: 7.9, verdict: "观察位", group: "D", frontier: false },
+      { name: "Ivana Malenica", pool: "扩展C", d: 8.3, v: 7.8, verdict: "高位观察", group: "D", frontier: false },
+      { name: "Yun Li", pool: "扩展C", d: 7.7, v: 7.7, verdict: "观察位", group: "D", frontier: false },
+      { name: "Joel Dubin", pool: "扩展C", d: 6.8, v: 7.4, verdict: "观察位", group: "D", frontier: false },
+      { name: "Polina Kukhareva", pool: "扩展C", d: 6.2, v: 7.4, verdict: "观察位", group: "D", frontier: false },
+      { name: "Hua He", pool: "主表", d: 5.8, v: 6.6, verdict: "软保底 / 假近道风险", group: "D", frontier: false }
+    ];
+
+    const groupMap = {
+      A: { name: "A 组｜核心作战位", color: "#c76b31" },
+      B: { name: "B 组｜近道增强位", color: "#1d7a72" },
+      C: { name: "C 组｜高值强冲位", color: "#375a9e" },
+      D: { name: "D 组｜观察 / 边缘保留", color: "#7a7f86" }
+    };
+
+    const poolBg = {
+      "主表": "#f3d6b6",
+      "扩展A": "#d8efe8",
+      "扩展B": "#dfe7f8",
+      "扩展C": "#ece8f2"
+    };
+
+    const personMeta = {
+      "Yizhen Xu": { school: "University of Utah", unit: "Population Health Sciences · Biostatistics", facultyUrl: "https://medicine.utah.edu/faculty/yizhen-xu", route: "utah_phs" },
+      "Larry Han": { school: "Northeastern University", unit: "Bouve College of Health Sciences · Population Health", facultyUrl: "https://bouve.northeastern.edu/directory/larry-han/", route: "northeastern_population_health" },
+      "Hengrui Cai": { school: "University of California, Irvine", unit: "Department of Statistics", facultyUrl: "", route: "uci_statistics" },
+      "Ehsan Karim": { school: "University of British Columbia", unit: "School of Population and Public Health", facultyUrl: "", route: "ubc_spph_phd" },
+      "Lan Wen": { school: "Harvard T.H. Chan School of Public Health", unit: "Department of Epidemiology", facultyUrl: "https://hsph.harvard.edu/profile/lan-wen/", route: "harvard_gsas_epi" },
+      "Tiansheng Wang": { school: "University of Houston", unit: "College of Pharmacy · Pharmaceutical Health Outcomes and Policy", facultyUrl: "https://uh.edu/pharmacy/about-us/directory-home/phop-faculty/tiansheng-wang/", route: "uh_phop" },
+      "Erin Gabriel": { school: "University of Copenhagen", unit: "Department of Public Health · Section of Biostatistics", facultyUrl: "", route: "copenhagen_biostat_phd" },
+      "Linying Zhang": { school: "Washington University School of Medicine in St. Louis", unit: "Informatics, Data Science & Biostatistics (I2DB)", facultyUrl: "https://i2db.wustl.edu/people/linying-zhang-phd/", route: "wustl_i2db_phd" },
+      "Razieh Nabi": { school: "Emory University", unit: "Rollins School of Public Health · Biostatistics and Bioinformatics", facultyUrl: "https://sph.emory.edu/profile/faculty/razieh-nabi-abdolyousefi", route: "emory_biostat" },
+      "Mila Sun": { school: "Weill Cornell Medicine", unit: "Population Health Sciences", facultyUrl: "https://phs.weill.cornell.edu/news/new-faculty-qa-dr-mila-sun", route: "weill_phs_phd" },
+      "Vanessa Didelez": { school: "University of Bremen / Leibniz BIPS", unit: "Methodological Epidemiology / Causal Inference", facultyUrl: "", route: "bips_vacancy" },
+      "Shaun Seaman": { school: "University of Cambridge", unit: "MRC Biostatistics Unit", facultyUrl: "", route: "cambridge_mrc_studentship" },
+      "Liangyuan Hu": { school: "Rutgers University", unit: "School of Public Health · Biostatistics & Epidemiology", facultyUrl: "https://sph.rutgers.edu/directory/liangyuan-hu", route: "rutgers_public_health_biostat" },
+      "Kevin Josey": { school: "Colorado School of Public Health", unit: "Department of Biostatistics and Informatics", facultyUrl: "https://coloradosph.cuanschutz.edu/resources/directory/directory-profile/Josey-Kevin-UCD6000074130", route: "colorado_biostat_phd" },
+      "Vinod Kumar Chauhan": { school: "University of Oxford", unit: "Institute of Biomedical Engineering", facultyUrl: "", route: "oxford_project_route" },
+      "Shu Yang": { school: "North Carolina State University", unit: "Department of Statistics", facultyUrl: "https://shuyang.wordpress.ncsu.edu/", route: "ncsu_statistics_phd" },
+      "David Vock": { school: "University of Minnesota", unit: "Division of Biostatistics & Health Data Science", facultyUrl: "https://directory.sph.umn.edu/bio/sph-a-z/david-vock", route: "umn_biostat_phd" },
+      "Siyu Heng": { school: "New York University", unit: "School of Global Public Health · Biostatistics", facultyUrl: "", route: "nyu_gph_phd" },
+      "Jared Huling": { school: "University of Minnesota", unit: "Division of Biostatistics & Health Data Science", facultyUrl: "", route: "umn_biostat_phd" },
+      "Wouter van Amsterdam": { school: "Utrecht University / UMC Utrecht", unit: "Applied Data Science / Health Data", facultyUrl: "", route: "utrecht_vacancy" },
+      "Rob Trangucci": { school: "Oregon State University", unit: "Department of Statistics", facultyUrl: "", route: "oregon_state_statistics_phd" },
+      "Lu Tang": { school: "University of Pittsburgh", unit: "Biostatistics and Health Data Science", facultyUrl: "", route: "pitt_bhds_phd" },
+      "Jungwun Lee": { school: "Boston University", unit: "School of Public Health · Biostatistics", facultyUrl: "https://www.bu.edu/sph/profile/jungwun-lee/", route: "bu_biostat_phd" },
+      "Margarita Moreno-Betancur": { school: "University of Melbourne", unit: "Clinical Epidemiology & Biostatistics Unit", facultyUrl: "https://findanexpert.unimelb.edu.au/profile/793371-margarita-moreno-betancur", route: "melbourne_grad_research" },
+      "Alexander W. Levis": { school: "University of Pennsylvania", unit: "DBEI / Epidemiology and Biostatistics Graduate Group", facultyUrl: "", route: "penn_ggeb" },
+      "Linda Valeri": { school: "Columbia University", unit: "Mailman School of Public Health · Biostatistics", facultyUrl: "https://www.publichealth.columbia.edu/academics/departments/biostatistics/our-faculty", route: "columbia_biostat_phd" },
+      "Daniel Malinsky": { school: "Columbia University", unit: "Mailman School of Public Health · Biostatistics", facultyUrl: "", route: "columbia_biostat_phd" },
+      "Nicholas Illenberger": { school: "NYU Langone Health", unit: "Vilcek Institute / Department of Population Health · Biostatistics", facultyUrl: "", route: "nyu_vilcek_biostat" },
+      "Ivana Malenica": { school: "UNC Chapel Hill", unit: "Gillings School of Global Public Health · Biostatistics", facultyUrl: "https://sph.unc.edu/adv_profile/ivana-malenica/", route: "unc_biostat_route" },
+      "Yun Li": { school: "University of Pennsylvania", unit: "DBEI / Epidemiology and Biostatistics Graduate Group", facultyUrl: "", route: "penn_ggeb" },
+      "Joel Dubin": { school: "University of Waterloo", unit: "Statistics and Actuarial Science / Biostatistics", facultyUrl: "", route: "waterloo_stats_biostat_phd" },
+      "Polina Kukhareva": { school: "University of Utah", unit: "Department of Biomedical Informatics", facultyUrl: "", route: "utah_bmi_phd" },
+      "Hua He": { school: "Tulane University", unit: "School of Public Health and Tropical Medicine · Biostatistics and Data Science", facultyUrl: "https://medicine.tulane.edu/departments/faculty/hua-he-phd", route: "tulane_biostat_phd" }
+    };
+
+    const routeData = {
+      utah_phs: {
+        type: "项目制 · Population Health Sciences PhD（Biostatistics emphasis）",
+        program: "University of Utah PHS PhD Application",
+        url: "https://medicine.utah.edu/population-health-sciences/phd/application",
+        deadline: "当前公开页给出材料清单；年度 deadline 以当年招生页更新，Biostatistics emphasis 常在 12 月批次完成初审。",
+        materials: ["在线申请", "unofficial transcripts", "CV", "research statement", "英语成绩（如适用）"],
+        letters: "当前抓取到的官方页面未直接写死推荐信数量。",
+        note: "官网明确：GRE 非必需；Biostatistics emphasis 需要 Calculus III / Linear Algebra。"
+      },
+      northeastern_population_health: {
+        type: "项目制 · Population Health PhD",
+        program: "Bouve Population Health PhD",
+        url: "https://bouve.northeastern.edu/programs/population-health-phd/",
+        deadline: "Fall entry：December 6（项目页当前写法）",
+        materials: ["SOPHAS application", "official transcripts", "personal statement", "resume / CV", "GRE optional", "TOEFL / IELTS if needed"],
+        letters: "3 封推荐信。",
+        note: "项目页明确走 SOPHAS；Larry 属于项目委员会招生而不是单独 lab 招生。"
+      },
+      uci_statistics: {
+        type: "项目制 · Statistics PhD",
+        program: "UC Irvine MS / PhD in Statistics",
+        url: "https://www.stat.uci.edu/m-s-ph-d-in-statistics/",
+        deadline: "Graduate application deadline：December 15",
+        materials: ["在线申请", "先修课背景说明", "statement / supporting docs 走 Graduate Division", "成绩单", "其余材料见校级 portal"],
+        letters: "当前 Statistics 项目公开页未直接写死推荐信数量。",
+        note: "官方统计系页面明确给出 Dec 15 与 prerequisites；更细 checklist 需看 UCI Graduate Division。"
+      },
+      ubc_spph_phd: {
+        type: "项目制 · PhD in Population and Public Health",
+        program: "UBC School of Population and Public Health PhD",
+        url: "https://spph.ubc.ca/phd/admission-requirements/",
+        deadline: "Applications open：November 15, 2025；deadline：January 7, 2026；references：page currently shows January 14 with a visible year mismatch on the snippet.",
+        materials: ["online application", "letter of intent / quantitative statement", "transcripts", "supervisor support form", "英语材料（如适用）"],
+        letters: "3 封 reference letters。",
+        note: "UBC 路线非常 supervisor-aware；官方页明确不接受邮件直投推荐信。"
+      },
+      harvard_gsas_epi: {
+        type: "部门挂靠 / GSAS 路由",
+        program: "Harvard Griffin GSAS Degree Application",
+        url: "https://gsas.harvard.edu/apply/applying-degree-programs",
+        deadline: "Harvard doctoral degree apps commonly close on December 1；Lan 本人页面不是 faculty-by-faculty 招生页。",
+        materials: ["statement of purpose", "CV / resume", "unofficial transcripts", "program-specific supplements if asked"],
+        letters: "Harvard Griffin GSAS 要求 3 封推荐信。",
+        note: "Lan 现为 Harvard Epidemiology department associate / research fellow；更像通过 GSAS / department committee 申请，不是直接跟 PI 单独入组。"
+      },
+      uh_phop: {
+        type: "项目制 · PhD in Pharmaceutical Sciences（PHOP concentration）",
+        program: "University of Houston PHOP Graduate Admissions",
+        url: "https://www.uh.edu/pharmacy/admissions/graduate-programs/phop/",
+        deadline: "Fall 2026 visible deadline：January 3, 2026",
+        materials: ["University / Graduate School application", "transcript scan", "resume", "statement of purpose", "GRE", "supplemental PDFs if needed"],
+        letters: "3 封推荐信，官方页明确写明需 signed / on letterhead。",
+        note: "项目页当前写明 Fall only；Tiansheng 的入口更像 PHOP concentration 正式申请，而不是纯套磁。"
+      },
+      copenhagen_biostat_phd: {
+        type: "项目制 / call-based · Biostatistics and Bioinformatics PhD Programme",
+        program: "University of Copenhagen Biostatistics and Bioinformatics PhD Programme",
+        url: "https://phd-biostatistics.ku.dk/",
+        deadline: "programme 首页当前未直接给出统一年度 deadline；以具体 call / department posting 为准。",
+        materials: ["project / research description", "CV", "学位与成绩材料", "可能需要 supervisor / call-specific documents"],
+        letters: "当前 programme 首页未统一写死推荐信数量。",
+        note: "Erin 这类更接近 programme + supervisor 双重匹配；真正日期看当年 call。"
+      },
+      wustl_i2db_phd: {
+        type: "项目制 / institute route · PhD in Biomedical Informatics and Data Science",
+        program: "WashU I2DB Education Programs",
+        url: "https://i2db.wustl.edu/educationprograms/",
+        deadline: "I2DB 当前公开教育页展示 PhD 项目，但抓取页未直接露出统一 annual deadline。",
+        materials: ["online application", "research fit statement", "CV", "transcripts", "recommendations per portal"],
+        letters: "当前公开教育页未直接写明统一数量。",
+        note: "Linying 所在 I2DB 公开页确认有正式 PhD 路线，但详细 checklist 需要进入 admissions portal。"
+      },
+      emory_biostat: {
+        type: "项目制 · PhD in Biostatistics",
+        program: "Emory Rollins PhD in Biostatistics",
+        url: "https://sph.emory.edu/departments/bios/degree-programs/phd/index.html",
+        deadline: "完整申请需在 December 1 前到齐以进入 review。",
+        materials: ["Laney Graduate School application", "statement of purpose", "resume / CV", "transcripts", "optional GRE", "community statement"],
+        letters: "3 封推荐信。",
+        note: "项目页明确要求 Calculus III 和 Linear Algebra；走 Laney Graduate School 正式入口。"
+      },
+      weill_phs_phd: {
+        type: "项目制 · PhD in Population Health Sciences",
+        program: "Weill Cornell Population Health Sciences PhD",
+        url: "https://phs.weill.cornell.edu/education/phd-program",
+        deadline: "当前项目页和 admissions 信息对应冬季截止，常见为 December 1。",
+        materials: ["online application", "personal statement", "CV / resume", "college transcripts", "GRE / GMAT optional", "英语材料 if needed"],
+        letters: "3 封推荐信。",
+        note: "项目页明确重视与 faculty research alignment。"
+      },
+      bips_vacancy: {
+        type: "vacancy / faculty-contact",
+        program: "Leibniz BIPS / University of Bremen route",
+        url: "https://www.bips-institut.de/",
+        deadline: "无固定年度统一 deadline；通常按 BIPS / Bremen 的具体 vacancy 或 doctoral call。",
+        materials: ["CV", "research statement / cover letter", "degree materials", "references if posting asks"],
+        letters: "按具体 vacancy；当前 institute 公开页未列统一数量。",
+        note: "Vanessa 这类更像德国岗位制或 project-based 入口，不适合按北美 committee 申请理解。"
+      },
+      cambridge_mrc_studentship: {
+        type: "studentship / unit-based route",
+        program: "MRC Biostatistics Unit PhD Programme",
+        url: "https://www.mrc-bsu.cam.ac.uk/phd-programme/how-apply-bsu-phd-programme",
+        deadline: "Funded studentships：January 7, 2026 23:59 GMT；reopened round：April 6, 2026；self-funded apps accepted all year round.",
+        materials: ["University application form", "CV", "supporting materials via portal", "do not email documents directly to the unit"],
+        letters: "2 references。",
+        note: "官方 FAQ 还建议先联系 prospective supervisor；Shaun 这类更像 unit studentship 而不是独立 faculty 招生。"
+      },
+      rutgers_public_health_biostat: {
+        type: "项目制 · PhD in Public Health（Biostatistics）",
+        program: "Rutgers PhD in Public Health (Biostatistics)",
+        url: "https://sph.rutgers.edu/academics/degree-programs/doctor-philosophy-public-health-phd/phd-public-health-biostatistics",
+        deadline: "Rutgers 公开专业页确认项目存在；当前这轮常见 final deadline 为 December 1。",
+        materials: ["graduate application", "statement of purpose", "CV / resume", "transcripts", "department prerequisites"],
+        letters: "当前抓取到的 Rutgers 专业页未直接写死推荐信数量。",
+        note: "Liangyuan 的 route 更像学校项目制；细材料通常在 Rutgers graduate portal。"
+      },
+      colorado_biostat_phd: {
+        type: "项目制 · PhD in Biostatistics",
+        program: "Colorado SPH PhD Applicants",
+        url: "https://coloradosph.cuanschutz.edu/admissions/how-to-apply/phd-applicants",
+        deadline: "Application deadline：December 1 at 10 PM Mountain Time",
+        materials: ["SOPHAS application", "statement of purpose", "resume / CV", "program prerequisites", "国际申请补充材料 if needed"],
+        letters: "3 封推荐信。",
+        note: "官方页还要求在 statement 中点明拟匹配 faculty member。"
+      },
+      oxford_project_route: {
+        type: "project / faculty-contact / studentship",
+        program: "Oxford Graduate Admissions (course / project dependent)",
+        url: "https://www.ox.ac.uk/admissions/graduate/courses",
+        deadline: "无统一单一年度截止；需按具体 DPhil course、studentship 或 project page 看。",
+        materials: ["course-specific application", "CV", "research statement / proposal", "transcripts", "references per course"],
+        letters: "当前未锁定 Vinod 对应单一官方 course page，因此不写死数量。",
+        note: "Vinod 这类更接近 Oxford 的 project-based DPhil route，不宜简单当作一个固定 yearly committee。"
+      },
+      ncsu_statistics_phd: {
+        type: "项目制 · Statistics PhD",
+        program: "NC State Statistics Application Process",
+        url: "https://statistics.sciences.ncsu.edu/graduate/application-process/",
+        deadline: "Priority deadline：December 15；late deadline：February 15",
+        materials: ["online application", "unofficial transcripts", "英语成绩 if required"],
+        letters: "3 封推荐信。",
+        note: "官方 FAQ 明确 admission 由 departmental committee 决定，不需要先找 faculty 才能申请。"
+      },
+      umn_biostat_phd: {
+        type: "项目制 · Biostatistics PhD",
+        program: "University of Minnesota Biostatistics PhD Admissions",
+        url: "https://www.sph.umn.edu/academics/degrees-programs/phd/biostatistics/admissions/",
+        deadline: "Priority funding deadline：December 1；final deadline：February 1",
+        materials: ["application", "transcripts", "prerequisite math background", "English proficiency if needed"],
+        letters: "招生页明确会审 letters of recommendation，但当前 snippet 未直接写死数量。",
+        note: "David / Jared 都属于同一路由；项目页同时强调 fall-only entry。"
+      },
+      nyu_gph_phd: {
+        type: "项目制 · PhD in Public Health（Biostatistics）",
+        program: "NYU GPH PhD Application",
+        url: "https://publichealth.nyu.edu/admissions/apply/doctor-philosophy-public-health-phd",
+        deadline: "Fall 2026 visible deadline：December 1；current page style also uses December 1 for the next cycle.",
+        materials: ["SOPHAS designation", "official transcripts or WES", "personal statement", "resume / CV", "writing sample / publication"],
+        letters: "3 封推荐信。",
+        note: "PhD applicants are encouraged to list potential faculty mentors in the application。"
+      },
+      utrecht_vacancy: {
+        type: "vacancy / rolling PhD route",
+        program: "Utrecht University PhD Program / vacancy page",
+        url: "https://www.uu.nl/en/research/institute-of-information-and-computing-sciences/research/phd-program",
+        deadline: "官方页明确：PhD trajectory can start throughout the year；实际按 vacancy 页面。",
+        materials: ["CV", "motivation / cover letter", "degree materials", "references if the vacancy requests them"],
+        letters: "当前官方 PhD program 页未列统一数量。",
+        note: "Wouter 这类更像欧洲岗位制，先看 vacancy 再谈 supervisor。"
+      },
+      oregon_state_statistics_phd: {
+        type: "项目制 · Statistics PhD",
+        program: "Oregon State Statistics MS / PhD Apply Page",
+        url: "https://stat.oregonstate.edu/prospectives/statistics-ms-and-phd/visit-and-apply",
+        deadline: "Funding / timely review：January 15；final deadline：June 1",
+        materials: ["application form", "statement of objectives", "CV", "transcripts", "GRE unofficial scores highly recommended"],
+        letters: "3 封推荐信。",
+        note: "Rob 更像标准 department PhD route，不需要单独 faculty 先批。"
+      },
+      pitt_bhds_phd: {
+        type: "项目制 · PhD in Biostatistics",
+        program: "Pitt Public Health Biostatistics Admissions",
+        url: "https://www.publichealth.pitt.edu/biostatistics/admissions",
+        deadline: "Department page：December 15；FAQ also notes a hard January 5 completion boundary after the priority round.",
+        materials: ["SOPHAS application", "prior degree", "calculus requirement", "international materials if needed"],
+        letters: "3 封推荐信。",
+        note: "Lu 的 route 很标准，department admissions page已经把 PhD-specific checklist列得比较清楚。"
+      },
+      bu_biostat_phd: {
+        type: "项目制 · PhD in Biostatistics",
+        program: "BU SPH Biostatistics Application Requirements",
+        url: "https://www.bu.edu/sph/admissions/applying/master-of-science-and-doctor-of-philosophy-degrees-in-biostatistics/",
+        deadline: "All applications due by December 1, 2025 for the visible fall cycle",
+        materials: ["personal statement", "unofficial transcripts", "CV / resume", "English proficiency if needed", "GRS application"],
+        letters: "3 封推荐信（PhD）。",
+        note: "BU 明确 Biostatistics PhD 走 Graduate School of Arts & Sciences，不走 SOPHAS。"
+      },
+      melbourne_grad_research: {
+        type: "graduate research / supervisor-first",
+        program: "University of Melbourne Graduate Research",
+        url: "https://study.unimelb.edu.au/how-to-apply/graduate-research",
+        deadline: "官方总页明确：some graduate schools fixed rounds, others assess continuously；需看具体 course site。",
+        materials: ["academic results", "research area / course choice", "referee report forms", "可能需要 supervisor support"],
+        letters: "2 referees。",
+        note: "Margarita 这类常需要先确认 supervisor support，再走 graduate research application。"
+      },
+      penn_ggeb: {
+        type: "项目制 · Epidemiology and Biostatistics Graduate Group",
+        program: "Penn GGEB Biostatistics Admissions",
+        url: "https://www.med.upenn.edu/ggeb/bioadmissions.html",
+        deadline: "All materials must be received by the December deadline established by BGS; current page states no late applications.",
+        materials: ["BGS application", "up-to-date unofficial transcripts", "CV / resume", "TOEFL if needed"],
+        letters: "3 封推荐信。",
+        note: "GRE 不要求也不接受；Alexander / Yun 都更像 GGEB committee route。"
+      },
+      columbia_biostat_phd: {
+        type: "项目制 · PhD in Biostatistics",
+        program: "Columbia Mailman Biostatistics PhD",
+        url: "https://www.publichealth.columbia.edu/academics/degrees/doctoral-programs/doctor-philosophy/biostatistics",
+        deadline: "Fall admission deadline：December 1",
+        materials: ["official transcript from each institution", "statement of academic purpose", "resume / CV", "TOEFL / IELTS if needed", "GRE optional"],
+        letters: "3 封 letters of evaluation from academic sources。",
+        note: "Linda / Daniel 都是典型 Columbia program route，不是单独 faculty admission。"
+      },
+      nyu_vilcek_biostat: {
+        type: "项目制 · Vilcek Institute PhD（Biostatistics training area）",
+        program: "NYU Langone PhD Program Admissions",
+        url: "https://med.nyu.edu/research/vilcek-institute-graduate-biomedical-sciences/phd-program/phd-program-admissions",
+        deadline: "Current public page：December 1, 2026 at 5:00 PM EST",
+        materials: ["undergraduate transcript", "personal statement", "resume / CV", "application fee"],
+        letters: "3 recommendation letters。",
+        note: "Biostatistics 在 Vilcek 是 training area；Nicholas 这类通过统一 PhD open program 进。"
+      },
+      unc_biostat_route: {
+        type: "项目制（公开路由待 portal 进一步确认）",
+        program: "UNC Gillings Biostatistics route",
+        url: "https://sph.unc.edu/adv_profile/ivana-malenica/",
+        deadline: "当前公开抓取没有稳定抓到统一 annual deadline；建议以 Gillings graduate admissions portal 为准。",
+        materials: ["application", "CV / statement", "transcripts", "recommendations via portal"],
+        letters: "当前公开抓取未锁定统一数量。",
+        note: "Ivana 的 faculty page确认学校与方向；更细的年份 deadline 还需要看 UNC portal。"
+      },
+      waterloo_stats_biostat_phd: {
+        type: "项目制 · Statistics（Biostatistics）PhD",
+        program: "University of Waterloo Future Graduate Students",
+        url: "https://uwaterloo.ca/future-graduate-students/programs/by-faculty/math/statistics-biostatistics-doctor-philosophy-phd",
+        deadline: "December 1（for admission in September of the following year）",
+        materials: ["online application", "transcripts", "supplemental program information", "English proof if needed"],
+        letters: "当前 future-students page重点展示 deadline；公开抓取未在同页直接写明数量。",
+        note: "Waterloo 旧版 calendar 与部门资料长期采用 academic references；Joel 这里先按当前官方招生页展示。"
+      },
+      utah_bmi_phd: {
+        type: "项目制 · Biomedical Informatics PhD",
+        program: "University of Utah Biomedical Informatics Admissions",
+        url: "https://medicine.utah.edu/dbmi/academics-education/admissions-overview",
+        deadline: "Initial：December 1；final：December 31",
+        materials: ["CV / resume", "personal statement", "college transcripts", "prerequisite coursework", "application fee"],
+        letters: "3 封推荐信。",
+        note: "最低 GPA 3.3；Polina 这条路的 checklist 是当前页面里最清晰的一类。"
+      },
+      tulane_biostat_phd: {
+        type: "项目制 · PhD in Biostatistics",
+        program: "Tulane SPHTM How to Apply",
+        url: "https://sph.tulane.edu/how-apply-sphtm",
+        deadline: "On-campus PhD Fall 2026：December 1",
+        materials: ["official transcripts", "resume / CV", "personal statement", "SOPHAS application"],
+        letters: "Minimum 3 letters of recommendation（PhD）。",
+        note: "Department page还要求申请者已完成生统或相近领域硕士。"
+      }
+    };
+
+    const personPlans = {
+      "Yizhen Xu": {
+        why: ["当前全池最典型的低难高值点，D/V 比非常好。", "和你的主线高度贴合，适合用定制因果健康项目切入。"],
+        entry: "优先走 RA / visiting + 定制邮件双线；若回复积极，再同步正式项目申请。",
+        risk: "不是纯保底位，真正风险在于材料一旦写泛，就会浪费这类甜区窗口。",
+        materialsExtra: ["1页 target trial / causal health fit memo"]
+      },
+      "Larry Han": {
+        why: ["同属低难高值甜区，适合放在第一批高优先级触达。", "更像能用信息差打开入口的位子，不必按最硬强冲位去打。"],
+        entry: "先用短而准的邮件打开，再补具体合作想法。",
+        risk: "如果邮件过长或过泛，近道优势会被直接抵消。",
+        materialsExtra: ["半页方法匹配摘要"]
+      },
+      "Hengrui Cai": {
+        why: ["价值已经很高，但难度还没进最硬正面对撞区。", "属于真正能把前沿往上推的中低难高值点。"],
+        entry: "按主攻位处理，邮件里直接放一个可落地小题目。",
+        risk: "要避免只讲兴趣不讲产出路径。",
+        materialsExtra: ["1页 mini project pitch", "代码样本链接"]
+      },
+      "Ehsan Karim": {
+        why: ["核心匹配强，属于真近道 / 真匹配位。", "适合你用健康数据、观察性研究、因果推断这一套去对接。"],
+        entry: "先邮件，再视回复补 RA / predoc / visiting 正式材料。",
+        risk: "入口摩擦不是零，需要你给出明确能做什么。",
+        materialsExtra: ["观察性因果示例摘要"]
+      },
+      "Lan Wen": {
+        why: ["半隐藏但核心主线贴得很紧。", "保留价值明显高于删除价值，适合稳定放在主作战带。"],
+        entry: "主打研究贴合度，不必一上来铺太多背景。",
+        risk: "太泛的套磁会让半隐藏优势消失。",
+        materialsExtra: ["health-data workflow note"]
+      },
+      "Tiansheng Wang": {
+        why: ["AI/ML causal + real-world data + precision medicine，和你主线高度同向。", "属于扩展池里最像能挑战主表尾部的位子之一。"],
+        entry: "优先以 RWD / precision medicine 切入口，再补方法能力。",
+        risk: "如果只讲传统 biostat 而不接 AI/ML causal，会偏弱。",
+        materialsExtra: ["RWD / precision medicine pitch"]
+      },
+      "Erin Gabriel": {
+        why: ["nonparametric causal bounds 和 decision-rule evaluation 很能体现方法贴合。", "是扩展池里少数真正能增强前沿的近道位。"],
+        entry: "先从方法兴趣切入，再强调你能落地到健康决策问题。",
+        risk: "需要邮件够精确，不能泛泛写成因果通投。",
+        materialsExtra: ["bounds / decision-rule note"]
+      },
+      "Linying Zhang": {
+        why: ["全池价值顶格点之一，值得按最高优先级强打。", "虽然更难，但确实能显著抬高上限。"],
+        entry: "按强主攻位处理，建议首封就放完整研究匹配和具体问题。",
+        risk: "如果材料不够硬，只会变成高消耗尝试。",
+        materialsExtra: ["1页 research memo", "代码附录"]
+      },
+      "Razieh Nabi": {
+        why: ["高值明确，但已经进入正面强竞争区。", "更适合按强位硬打，而不是当近道。"],
+        entry: "先准备足够硬的研究陈述，再发高定制邮件。",
+        risk: "若证据链不强，容易被放进大池里比较。",
+        materialsExtra: ["causal-ML fit note"]
+      },
+      "Mila Sun": {
+        why: ["高值强冲位，主题上和 missingness / trial emulation / time-varying treatment 很近。", "属于值很高但不该误判成近道的点。"],
+        entry: "从 target trial 或 missingness 里选一个主入口主攻。",
+        risk: "不要把多个方向全塞进去，聚焦一个入口更好。",
+        materialsExtra: ["trial emulation memo"]
+      },
+      "Vanessa Didelez": {
+        why: ["高值方法位，适合你拿方法贴合去争取。", "但竞争逻辑更像成熟强位，不是低摩擦位。"],
+        entry: "方法导向邮件 + 清晰的 research statement。",
+        risk: "需要展示你不仅感兴趣，而且能进入方法讨论。",
+        materialsExtra: ["method-focused statement"]
+      },
+      "Shaun Seaman": {
+        why: ["observational causal inference、missing data、time-dependent confounding 和你线很对。", "但这是高值强冲，不是轻松入口。"],
+        entry: "优先用 time-varying treatment / missing data 交叉点切入。",
+        risk: "需要证明你理解方法难点，而不只是会用关键词。",
+        materialsExtra: ["missing data note"]
+      },
+      "Liangyuan Hu": {
+        why: ["半隐藏 / 准上提位，保留价值很高。", "适合在主表与扩展之间承担稳定补位作用。"],
+        entry: "走中强度定制包，重点讲为什么你能快速接活。",
+        risk: "不要把他写成保底位，仍然需要针对性。",
+        materialsExtra: ["半页 fit memo"]
+      },
+      "Kevin Josey": {
+        why: ["causal inference for health / environment outcomes，对你的叙事很友好。", "是扩展池里最像准上提位的一类。"],
+        entry: "先用 health outcomes 切入，再把 environment 作为延展。",
+        risk: "如果邮件太泛，会失去这类位子的差异化。",
+        materialsExtra: ["health / environment one-pager"]
+      },
+      "Vinod Kumar Chauhan": {
+        why: ["难度不高但带风险，属于该保留的高风险近道。", "保留价值高于删除价值，尤其适合做 B 组补位。"],
+        entry: "先发简洁邮件测试回复率，再决定是否升级重包。",
+        risk: "不要前期投入过重，先看入口反馈。",
+        materialsExtra: ["轻量 project sketch"]
+      },
+      "Shu Yang": {
+        why: ["成熟强位，价值不错，但更像正常强竞争。", "适合放在 C 组，用完整材料去打。"],
+        entry: "先把代表性工作和方法能力压缩成 1 页再联系。",
+        risk: "不宜用轻量套磁策略。",
+        materialsExtra: ["1页 research statement"]
+      },
+      "David Vock": {
+        why: ["成熟强位，平台和竞争强度都更高。", "不是近道，但值得保留为高值冲刺。"],
+        entry: "先准备硬材料，再发定制邮件或正式申请。",
+        risk: "没有足够硬的证明材料时，回复率可能偏低。",
+        materialsExtra: ["代表性实证摘要"]
+      },
+      "Siyu Heng": {
+        why: ["高值强冲位，属于值得冲但不该高估可达性的点。", "更适合展示你已有方法和应用结合能力。"],
+        entry: "优先用一个最强案例切入，不要铺太广。",
+        risk: "如果叙事分散，会被更强申请者压掉。",
+        materialsExtra: ["方法 + 应用双页摘要"]
+      },
+      "Jared Huling": {
+        why: ["成熟强位，适合作为标准强申请处理。", "不是前沿推进点，但仍有不错上行空间。"],
+        entry: "材料齐全后再触达，避免用半成品试探。",
+        risk: "轻量邮件很难体现竞争力。",
+        materialsExtra: ["methods sample"]
+      },
+      "Wouter van Amsterdam": {
+        why: ["扩展B里最值得保留的欧洲线之一。", "难度不算离谱，且能提供地域和路径分散。"],
+        entry: "邮件里顺手说明时间安排、remote / 签证灵活性。",
+        risk: "如果不解释时间和合作方式，跨区域摩擦会变大。",
+        materialsExtra: ["time / availability note"]
+      },
+      "Rob Trangucci": {
+        why: ["强扩展位，但不是当前最优先的前沿点。", "更适合在前两批之后补充触达。"],
+        entry: "轻中度定制，先看是否有明确入口。",
+        risk: "不适合前期投入过大。",
+        materialsExtra: ["短版 fit note"]
+      },
+      "Lu Tang": {
+        why: ["价值不错，但还没到最该重仓的层级。", "属于保留合理、优先级次一档的扩展位。"],
+        entry: "第二批发信更合适。",
+        risk: "如果主线位还没打完，不建议先重仓这里。",
+        materialsExtra: ["半页兴趣说明"]
+      },
+      "Jungwun Lee": {
+        why: ["强扩展位，保留比删除更稳。", "但目前不在前沿推进区。"],
+        entry: "第二批以后再发，先用轻量包摸入口。",
+        risk: "不宜和 A/B 组抢同一批次资源。",
+        materialsExtra: ["1个具体方法想法"]
+      },
+      "Margarita Moreno-Betancur": {
+        why: ["高值扩展位，值得保留为 C 组增强。", "更像硬实力申请，而不是信息差位。"],
+        entry: "按强冲位准备完整材料后再触达。",
+        risk: "需要完整的方法叙事，不能只靠兴趣表达。",
+        materialsExtra: ["methods + application note"]
+      },
+      "Alexander W. Levis": {
+        why: ["观察位，属于可以保留但不该过度投入的范围。", "更适合作为后手，而不是前线主攻。"],
+        entry: "只在主线和增强位跑完后再推进。",
+        risk: "前期投入过多会挤占核心位资源。",
+        materialsExtra: ["短 CV package"]
+      },
+      "Linda Valeri": {
+        why: ["高位观察位，值不低但竞争和平台门槛更高。", "当前更适合作为保留观察而不是重仓对象。"],
+        entry: "若要触达，至少等核心 12 人跑完一轮。",
+        risk: "时间投入产出比可能不如 A/B 组。",
+        materialsExtra: ["short method summary"]
+      },
+      "Daniel Malinsky": {
+        why: ["高位观察位，平台和竞争都偏硬。", "保留合理，但不应挤占主攻资源。"],
+        entry: "放在后手批次，用简洁但专业的材料包。",
+        risk: "若前期就重仓，会拉低整体效率。",
+        materialsExtra: ["short technical note"]
+      },
+      "Nicholas Illenberger": {
+        why: ["观察位，当前坐标不在最优前沿。", "保留更多是为了给后续调整留余地。"],
+        entry: "后手批次再联系。",
+        risk: "优先级明显低于 A/B/C 组前列。",
+        materialsExtra: ["light interest note"]
+      },
+      "Ivana Malenica": {
+        why: ["高位观察位，价值不算低，但难度也不小。", "现在更适合观察保留，不是当前主线推进点。"],
+        entry: "第三批再触达，先保证核心位完成。",
+        risk: "过早投入容易稀释前线资源。",
+        materialsExtra: ["short research fit note"]
+      },
+      "Yun Li": {
+        why: ["观察位，当前 D-V 坐标已经落在后排。", "保留的意义大于删除，但投入不应太重。"],
+        entry: "如果前面批次反馈一般，再作为补充推进。",
+        risk: "不适合抢占第一批材料定制时间。",
+        materialsExtra: ["light note"]
+      },
+      "Joel Dubin": {
+        why: ["观察位，主要是维持池子宽度。", "不是当前最具推进性的点。"],
+        entry: "后手轻量触达即可。",
+        risk: "不建议制作重型材料包。",
+        materialsExtra: ["light package"]
+      },
+      "Polina Kukhareva": {
+        why: ["观察位，保留作用大于主攻作用。", "当前不在前沿，也不是明显近道。"],
+        entry: "第三批或以后再推进。",
+        risk: "优先级低，先完成更强位再说。",
+        materialsExtra: ["light package"]
+      },
+      "Hua He": {
+        why: ["目前更像规则遗留的软保底，不再是坐标上的强点。", "保留可以，但不该继续按主表强位对待。"],
+        entry: "如果联系，就用最轻量版本测试入口。",
+        risk: "继续高投入会挤占更优位子的时间。",
+        materialsExtra: ["最轻量邮件包"]
+      }
+    };
+
+    const svg = document.getElementById("scatter");
+    const chartShell = document.querySelector(".chart-shell");
+    const viewRange = document.getElementById("view-range");
+    const viewButtons = Array.from(document.querySelectorAll("[data-chart-view]"));
+    const resetButton = document.getElementById("chart-reset");
+    const NS = "http://www.w3.org/2000/svg";
+    const width = 980;
+    const height = 660;
+    const margin = { top: 34, right: 36, bottom: 72, left: 74 };
+    const innerW = width - margin.left - margin.right;
+    const innerH = height - margin.top - margin.bottom;
+    const bounds = { dMin: 1, dMax: 10, vMin: 1, vMax: 10 };
+    const presetViews = {
+      focus: { dMin: 5.2, dMax: 8.55, vMin: 6.0, vMax: 9.55 },
+      full: { dMin: 1, dMax: 10, vMin: 1, vMax: 10 }
+    };
+    const zoomLimits = {
+      minSpanD: 0.9,
+      maxSpanD: bounds.dMax - bounds.dMin,
+      minSpanV: 0.9,
+      maxSpanV: bounds.vMax - bounds.vMin
+    };
+    const strategicZones = [
+      { key: "A", d1: 5.55, d2: 6.98, v1: 8.78, v2: 9.34, fill: "rgba(199, 107, 49, 0.08)", stroke: "#c76b31" },
+      { key: "B", d1: 5.45, d2: 6.95, v1: 8.38, v2: 8.95, fill: "rgba(29, 122, 114, 0.08)", stroke: "#1d7a72" },
+      { key: "C", d1: 7.05, d2: 8.32, v1: 8.35, v2: 9.10, fill: "rgba(55, 90, 158, 0.07)", stroke: "#375a9e" },
+      { key: "D", d1: 6.05, d2: 8.45, v1: 7.18, v2: 8.34, fill: "rgba(122, 127, 134, 0.06)", stroke: "#7a7f86" }
+    ];
+    let activeName = "Yizhen Xu";
+    let currentPreset = "focus";
+    let currentView = { ...presetViews.focus };
+    let dragState = null;
+
+    function el(tag, attrs = {}, text = "") {
+      const node = document.createElementNS(NS, tag);
+      Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
+      if (text) node.textContent = text;
+      return node;
+    }
+
+    function clamp(value, min, max) {
+      return Math.min(Math.max(value, min), max);
+    }
+
+    function formatNumber(value) {
+      return Math.abs(value - Math.round(value)) < 1e-6 ? String(Math.round(value)) : value.toFixed(value % 1 === 0 ? 0 : 1);
+    }
+
+    function niceStep(span) {
+      const rough = span / 6;
+      const magnitude = 10 ** Math.floor(Math.log10(rough));
+      const residual = rough / magnitude;
+      if (residual <= 1) return magnitude;
+      if (residual <= 2) return 2 * magnitude;
+      if (residual <= 2.5) return 2.5 * magnitude;
+      if (residual <= 7.5) return 5 * magnitude;
+      return 10 * magnitude;
+    }
+
+    function getTicks(min, max) {
+      const step = niceStep(max - min);
+      const ticks = [];
+      const start = Math.ceil(min / step) * step;
+      for (let tick = start; tick <= max + 1e-9; tick += step) {
+        ticks.push(Number(tick.toFixed(4)));
+      }
+      return { ticks, step };
+    }
+
+    function scaleX(value) {
+      return margin.left + ((value - currentView.dMin) / (currentView.dMax - currentView.dMin)) * innerW;
+    }
+
+    function scaleY(value) {
+      return height - margin.bottom - ((value - currentView.vMin) / (currentView.vMax - currentView.vMin)) * innerH;
+    }
+
+    function invertX(pixelX) {
+      return currentView.dMin + ((pixelX - margin.left) / innerW) * (currentView.dMax - currentView.dMin);
+    }
+
+    function invertY(pixelY) {
+      return currentView.vMin + ((height - margin.bottom - pixelY) / innerH) * (currentView.vMax - currentView.vMin);
+    }
+
+    function clampView(view) {
+      const spanD = clamp(view.dMax - view.dMin, zoomLimits.minSpanD, zoomLimits.maxSpanD);
+      const spanV = clamp(view.vMax - view.vMin, zoomLimits.minSpanV, zoomLimits.maxSpanV);
+      let dMin = Number.isFinite(view.dMin) ? view.dMin : currentView.dMin;
+      let vMin = Number.isFinite(view.vMin) ? view.vMin : currentView.vMin;
+
+      dMin = clamp(dMin, bounds.dMin, bounds.dMax - spanD);
+      vMin = clamp(vMin, bounds.vMin, bounds.vMax - spanV);
+
+      return {
+        dMin,
+        dMax: dMin + spanD,
+        vMin,
+        vMax: vMin + spanV
+      };
+    }
+
+    function updateToolbar() {
+      viewButtons.forEach((button) => {
+        const isActive = button.dataset.chartView === currentPreset;
+        button.classList.toggle("is-active", isActive);
+        button.setAttribute("aria-pressed", isActive ? "true" : "false");
+      });
+      viewRange.textContent = `当前视窗 D ${currentView.dMin.toFixed(2)}–${currentView.dMax.toFixed(2)} ｜ V ${currentView.vMin.toFixed(2)}–${currentView.vMax.toFixed(2)}`;
+    }
+
+    function setView(view, preset = "custom") {
+      currentPreset = preset;
+      currentView = clampView(view);
+      updateToolbar();
+      drawChart();
+    }
+
+    function resetToFocus() {
+      setView({ ...presetViews.focus }, "focus");
+    }
+
+    function getSvgPoint(event) {
+      const rect = svg.getBoundingClientRect();
+      return {
+        x: ((event.clientX - rect.left) / rect.width) * width,
+        y: ((event.clientY - rect.top) / rect.height) * height
+      };
+    }
+
+    function drawZone(plotGroup, zone) {
+      const d1 = Math.max(zone.d1, currentView.dMin);
+      const d2 = Math.min(zone.d2, currentView.dMax);
+      const v1 = Math.max(zone.v1, currentView.vMin);
+      const v2 = Math.min(zone.v2, currentView.vMax);
+
+      if (d2 <= d1 || v2 <= v1) return;
+
+      const x = scaleX(d1);
+      const y = scaleY(v2);
+      const rectWidth = scaleX(d2) - x;
+      const rectHeight = scaleY(v1) - y;
+
+      plotGroup.appendChild(el("rect", {
+        x,
+        y,
+        width: rectWidth,
+        height: rectHeight,
+        rx: 16,
+        fill: zone.fill,
+        stroke: zone.stroke,
+        "stroke-width": 1.8,
+        "stroke-dasharray": "6 6",
+        "pointer-events": "none"
+      }));
+    }
+
+    function drawChart() {
+      svg.innerHTML = "";
+
+      const defs = el("defs");
+      const clipPath = el("clipPath", { id: "plot-clip" });
+      clipPath.appendChild(el("rect", {
+        x: margin.left,
+        y: margin.top,
+        width: innerW,
+        height: innerH,
+        rx: 18
+      }));
+      defs.appendChild(clipPath);
+      svg.appendChild(defs);
+
+      svg.appendChild(el("rect", {
+        x: 0,
+        y: 0,
+        width,
+        height,
+        fill: "transparent"
+      }));
+
+      const xTicks = getTicks(currentView.dMin, currentView.dMax);
+      const yTicks = getTicks(currentView.vMin, currentView.vMax);
+      const plotGroup = el("g", { "clip-path": "url(#plot-clip)" });
+
+      plotGroup.appendChild(el("rect", {
+        x: margin.left,
+        y: margin.top,
+        width: innerW,
+        height: innerH,
+        fill: "rgba(255, 255, 255, 0.34)"
+      }));
+
+      strategicZones.forEach((zone) => drawZone(plotGroup, zone));
+
+      xTicks.ticks.forEach((tick) => {
+        const x = scaleX(tick);
+        svg.appendChild(el("line", {
+          x1: x,
+          y1: margin.top,
+          x2: x,
+          y2: height - margin.bottom,
+          stroke: "rgba(31, 36, 33, 0.12)",
+          "stroke-dasharray": "4 6",
+          "stroke-width": 1
+        }));
+        svg.appendChild(el("text", {
+          x,
+          y: height - margin.bottom + 26,
+          "text-anchor": "middle",
+          "font-size": "12",
+          fill: "#5f675f"
+        }, formatNumber(tick)));
+      });
+
+      yTicks.ticks.forEach((tick) => {
+        const y = scaleY(tick);
+        svg.appendChild(el("line", {
+          x1: margin.left,
+          y1: y,
+          x2: width - margin.right,
+          y2: y,
+          stroke: "rgba(31, 36, 33, 0.12)",
+          "stroke-dasharray": "4 6",
+          "stroke-width": 1
+        }));
+        svg.appendChild(el("text", {
+          x: margin.left - 24,
+          y: y + 4,
+          "text-anchor": "end",
+          "font-size": "12",
+          fill: "#5f675f"
+        }, formatNumber(tick)));
+      });
+
+      svg.appendChild(plotGroup);
+
+      svg.appendChild(el("rect", {
+        x: margin.left,
+        y: margin.top,
+        width: innerW,
+        height: innerH,
+        rx: 18,
+        fill: "none",
+        stroke: "rgba(31, 36, 33, 0.18)",
+        "stroke-width": 1.2
+      }));
+
+      svg.appendChild(el("line", {
+        x1: margin.left,
+        y1: height - margin.bottom,
+        x2: width - margin.right,
+        y2: height - margin.bottom,
+        stroke: "#1f2421",
+        "stroke-width": 1.5
+      }));
+
+      svg.appendChild(el("line", {
+        x1: margin.left,
+        y1: margin.top,
+        x2: margin.left,
+        y2: height - margin.bottom,
+        stroke: "#1f2421",
+        "stroke-width": 1.5
+      }));
+
+      svg.appendChild(el("text", {
+        x: width / 2,
+        y: height - 22,
+        "text-anchor": "middle",
+        "font-size": "14",
+        fill: "#1f2421"
+      }, "现实难度 D  →  越往右越难"));
+
+      svg.appendChild(el("text", {
+        x: 22,
+        y: height / 2,
+        "text-anchor": "middle",
+        "font-size": "14",
+        fill: "#1f2421",
+        transform: `rotate(-90 22 ${height / 2})`
+      }, "综合价值 V  →  越往上越值得"));
+
+      const frontierPoints = people
+        .filter((person) => person.frontier)
+        .sort((a, b) => a.d - b.d);
+
+      plotGroup.appendChild(el("path", {
+        d: frontierPoints
+          .map((person, index) => `${index === 0 ? "M" : "L"} ${scaleX(person.d)} ${scaleY(person.v)}`)
+          .join(" "),
+        fill: "none",
+        stroke: "#c43c2f",
+        "stroke-width": 3,
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        opacity: 0.8
+      }));
+
+      people.forEach((person) => {
+        const cx = scaleX(person.d);
+        const cy = scaleY(person.v);
+        const selected = person.name === activeName;
+        const r = person.frontier ? 8.2 : 6;
+
+        plotGroup.appendChild(el("circle", {
+          cx,
+          cy,
+          r: r + 3.1,
+          fill: poolBg[person.pool],
+          stroke: "rgba(31, 36, 33, 0.08)",
+          "stroke-width": 1,
+          opacity: 0.94,
+          "pointer-events": "none"
+        }));
+
+        const circle = el("circle", {
+          cx,
+          cy,
+          r,
+          fill: groupMap[person.group].color,
+          stroke: person.frontier ? "#c43c2f" : selected ? "#1f2421" : "#ffffff",
+          "stroke-width": person.frontier ? 3.2 : selected ? 2.4 : 1.6,
+          opacity: selected ? 1 : 0.97,
+          cursor: "pointer",
+          "data-name": person.name
+        });
+
+        circle.addEventListener("click", () => setActive(person.name));
+
+        const title = document.createElementNS(NS, "title");
+        title.textContent = `${person.name}｜${person.pool}｜D ${person.d}｜V ${person.v}｜${groupMap[person.group].name}`;
+        circle.appendChild(title);
+        plotGroup.appendChild(circle);
+      });
+    }
+
+    function renderTextRows(container, items, className) {
+      container.innerHTML = "";
+      items.forEach((item) => {
+        const div = document.createElement("div");
+        div.className = className;
+        div.textContent = item;
+        container.appendChild(div);
+      });
+    }
+
+    function formatLink(url, label) {
+      if (!url) return label || "当前未附链接";
+      return `<a href="${url}" target="_blank" rel="noreferrer">${label || url}</a>`;
+    }
+
+    function renderTimeline(container, items) {
+      container.innerHTML = "";
+      items.forEach((item) => {
+        const row = document.createElement("div");
+        row.className = "timeline-row";
+        const value = item.value || item.date || "";
+        row.innerHTML = `<strong>${item.label}</strong>：${value}`;
+        container.appendChild(row);
+      });
+    }
+
+    function renderMaterials(container, items) {
+      container.innerHTML = "";
+      items.forEach((item) => {
+        const span = document.createElement("span");
+        span.className = "material-pill";
+        span.textContent = item;
+        container.appendChild(span);
+      });
+    }
+
+    function setActive(name) {
+      activeName = name;
+      const person = people.find((entry) => entry.name === name);
+      const plan = personPlans[person.name];
+      const meta = personMeta[person.name] || {};
+      const route = routeData[meta.route] || {};
+      const detailName = document.getElementById("detail-name");
+      const detailSchool = document.getElementById("detail-school");
+      const detailD = document.getElementById("detail-d");
+      const detailV = document.getElementById("detail-v");
+      const detailVerdict = document.getElementById("detail-verdict");
+      const detailTags = document.getElementById("detail-tags");
+      const detailWhy = document.getElementById("detail-why");
+      const detailDates = document.getElementById("detail-dates");
+      const detailMaterials = document.getElementById("detail-materials");
+      const detailEntry = document.getElementById("detail-entry");
+      const detailRisk = document.getElementById("detail-risk");
+
+      detailName.textContent = person.name;
+      detailSchool.innerHTML = [
+        meta.school || "当前未补学校",
+        meta.unit || "",
+        meta.facultyUrl ? formatLink(meta.facultyUrl, "老师主页") : ""
+      ].filter(Boolean).join(" · ");
+      detailD.textContent = person.d.toFixed(1);
+      detailV.textContent = person.v.toFixed(1);
+      detailVerdict.textContent = `定位：${person.verdict}。当前归入 ${groupMap[person.group].name}，来源池为 ${person.pool}${person.frontier ? "，并被你锁定为前沿推进点。" : "。"} 官方入口更接近“${route.type || "当前未锁定统一路由"}”。`;
+
+      detailTags.innerHTML = "";
+      [
+        { text: person.pool, bg: poolBg[person.pool] },
+        { text: groupMap[person.group].name, bg: `${groupMap[person.group].color}22` },
+        { text: person.verdict, bg: "rgba(31, 36, 33, 0.06)" },
+        route.type ? { text: route.type.split("·")[0].trim(), bg: "rgba(29, 122, 114, 0.10)" } : null
+      ].concat(person.frontier ? [{ text: "Pareto 前沿", bg: "rgba(196, 60, 47, 0.12)" }] : []).forEach((tag) => {
+        if (!tag) return;
+        const span = document.createElement("span");
+        span.className = "tag";
+        span.textContent = tag.text;
+        span.style.background = tag.bg;
+        detailTags.appendChild(span);
+      });
+
+      renderTextRows(detailWhy, plan.why, "detail-line");
+      renderTimeline(detailDates, [
+        { label: "官网入口", value: route.url ? formatLink(route.url, route.program || "官方入口") : (route.program || "当前未锁定统一入口") },
+        { label: "对应路由", value: route.type || "当前官网页未列统一路由" },
+        { label: "官网截止", value: route.deadline || "当前官网页未列统一年度截止" }
+      ]);
+      renderMaterials(detailMaterials, (route.materials && route.materials.length ? route.materials : ["当前官网页未列统一材料清单"]));
+      detailEntry.innerHTML = `<strong>推荐信</strong>：${route.letters || "当前官网页未明确统一数量。"}`
+      detailRisk.innerHTML = `<strong>官网备注</strong>：${route.note || "当前没有额外官方备注。"}`
+
+      drawChart();
+    }
+
+    svg.addEventListener("wheel", (event) => {
+      event.preventDefault();
+      const point = getSvgPoint(event);
+      if (
+        point.x < margin.left || point.x > width - margin.right ||
+        point.y < margin.top || point.y > height - margin.bottom
+      ) {
+        return;
+      }
+
+      const anchorD = invertX(point.x);
+      const anchorV = invertY(point.y);
+      const intensity = 0.008 + Math.min(Math.abs(event.deltaY), 60) / 7000;
+      const zoomFactor = event.deltaY < 0 ? 1 - intensity : 1 + intensity;
+      const spanD = currentView.dMax - currentView.dMin;
+      const spanV = currentView.vMax - currentView.vMin;
+      const nextSpanD = clamp(spanD * zoomFactor, zoomLimits.minSpanD, zoomLimits.maxSpanD);
+      const nextSpanV = clamp(spanV * zoomFactor, zoomLimits.minSpanV, zoomLimits.maxSpanV);
+      const ratioD = (anchorD - currentView.dMin) / spanD;
+      const ratioV = (anchorV - currentView.vMin) / spanV;
+
+      setView({
+        dMin: anchorD - ratioD * nextSpanD,
+        dMax: anchorD + (1 - ratioD) * nextSpanD,
+        vMin: anchorV - ratioV * nextSpanV,
+        vMax: anchorV + (1 - ratioV) * nextSpanV
+      });
+    }, { passive: false });
+
+    svg.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      if (event.target.tagName.toLowerCase() === "circle") return;
+
+      dragState = {
+        pointerId: event.pointerId,
+        point: getSvgPoint(event),
+        view: { ...currentView }
+      };
+      chartShell.classList.add("is-dragging");
+      svg.setPointerCapture(event.pointerId);
+    });
+
+    svg.addEventListener("pointermove", (event) => {
+      if (!dragState || dragState.pointerId !== event.pointerId) return;
+      const point = getSvgPoint(event);
+      const dx = point.x - dragState.point.x;
+      const dy = point.y - dragState.point.y;
+      const spanD = dragState.view.dMax - dragState.view.dMin;
+      const spanV = dragState.view.vMax - dragState.view.vMin;
+      const dragScale = 0.55;
+
+      setView({
+        dMin: dragState.view.dMin - (dx / innerW) * spanD * dragScale,
+        dMax: dragState.view.dMax - (dx / innerW) * spanD * dragScale,
+        vMin: dragState.view.vMin + (dy / innerH) * spanV * dragScale,
+        vMax: dragState.view.vMax + (dy / innerH) * spanV * dragScale
+      });
+    });
+
+    function endDrag(event) {
+      if (!dragState) return;
+      if (typeof event.pointerId === "number" && dragState.pointerId !== event.pointerId) return;
+      chartShell.classList.remove("is-dragging");
+      dragState = null;
+    }
+
+    svg.addEventListener("pointerup", endDrag);
+    svg.addEventListener("pointercancel", endDrag);
+    svg.addEventListener("pointerleave", endDrag);
+    svg.addEventListener("dblclick", resetToFocus);
+
+    viewButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        const preset = button.dataset.chartView;
+        setView({ ...presetViews[preset] }, preset);
+      });
+    });
+
+    resetButton.addEventListener("click", resetToFocus);
+
+    updateToolbar();
+    setActive("Yizhen Xu");
+  </script>
+</body>
+</html>
